@@ -1,0 +1,112 @@
+{
+  "name": "@safetocall/plugin-safetocall",
+  "version": "0.1.0",
+  "description": "ElizaOS plugin: check an EVM contract before sending a transaction to it (recent upgrade, queued timelock change and its ETA, who can change it). Read-only; paid per call over x402. Optional pre-send guard.",
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "packageType": "plugin",
+  "platform": "node",
+  "license": "MIT",
+  "author": "The Seam Sage (SafeToCall)",
+  "keywords": ["plugin", "elizaos", "elizaos-plugins", "safetocall", "smart-contracts", "upgrades", "timelock", "x402"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AvrahamAdvisory/safetocall-integrations.git",
+    "directory": "elizaos-plugin-safetocall"
+  },
+  "homepage": "https://safetocall.xyz",
+  "bugs": {
+    "url": "https://github.com/AvrahamAdvisory/safetocall-integrations/issues"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  },
+  "files": ["dist", "images", "README.md", "LICENSE"],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@x402/evm": "2.33.0",
+    "@x402/fetch": "2.33.0",
+    "viem": "2.58.10"
+  },
+  "peerDependencies": {
+    "@elizaos/core": "^1.7.0"
+  },
+  "devDependencies": {
+    "@elizaos/core": "1.7.2",
+    "@types/node": "22.20.7",
+    "tsup": "8.5.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.7"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "agentConfig": {
+    "pluginType": "elizaos:plugin:1.0.0",
+    "pluginParameters": {
+      "SAFETOCALL_API_URL": {
+        "type": "string",
+        "description": "SafeToCall API base URL (default https://safetocall.xyz)",
+        "required": false
+      },
+      "SAFETOCALL_PAYER_PRIVATE_KEY": {
+        "type": "string",
+        "description": "Private key of a dedicated low-balance EVM account that pays per check over x402 (USDC) and/or signs the daily free-tier message. Without it, checks return the HTTP 402 payment requirements.",
+        "required": false,
+        "sensitive": true
+      },
+      "SAFETOCALL_PAY": {
+        "type": "boolean",
+        "description": "Pay per check over x402 with the payer key (default true when a payer key is set)",
+        "required": false
+      },
+      "SAFETOCALL_MAX_PAYMENT_USDC": {
+        "type": "number",
+        "description": "Maximum USDC per check (default 0.05; price 0.02 cached, 0.05 fresh)",
+        "required": false
+      },
+      "SAFETOCALL_PAYMENT_NETWORKS": {
+        "type": "string",
+        "description": "Comma-separated CAIP-2 networks the payer may pay on (default eip155:8453)",
+        "required": false
+      },
+      "SAFETOCALL_USE_FREE_TIER": {
+        "type": "boolean",
+        "description": "Sign the daily free-tier message (EIP-191, no funds move) with the payer key (default false)",
+        "required": false
+      },
+      "SAFETOCALL_GUARD_MODE": {
+        "type": "string",
+        "description": "Pre-send guard mode for guardPlugin/guardAction: warn | block | off (default warn)",
+        "required": false
+      },
+      "SAFETOCALL_DEFAULT_CHAIN_ID": {
+        "type": "number",
+        "description": "Chain id used when a request does not name the chain (unset: the chain must be named)",
+        "required": false
+      },
+      "SAFETOCALL_TIMEOUT_MS": {
+        "type": "number",
+        "description": "Request timeout in milliseconds (default 30000; a brand-new contract or token can take up to ~25 s to check). A timeout gives no verdict.",
+        "required": false
+      }
+    }
+  }
+}

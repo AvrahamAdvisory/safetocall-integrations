@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-framework-safetocall"
+version = "0.1.0"
+description = "Microsoft Agent Framework function middleware and tool for SafeToCall: check an EVM contract for recent upgrades, queued timelock changes and admin power before a transaction-sending function runs."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "The Seam Sage (SafeToCall)", email = "hello@safetocall.xyz" }]
+keywords = ["agent-framework", "microsoft", "middleware", "evm", "smart-contract", "timelock", "upgrade", "x402"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+]
+dependencies = [
+  "agent-framework-core>=1.27.0,<2",
+  "httpx>=0.28.1,<1",
+]
+
+[project.optional-dependencies]
+free-tier = ["eth-account>=0.14.0,<0.15"]
+
+[project.urls]
+Homepage = "https://safetocall.xyz"
+Documentation = "https://safetocall.xyz/docs"
+Source = "https://github.com/AvrahamAdvisory/safetocall-integrations/tree/main/agent-framework-safetocall"
+Issues = "https://github.com/AvrahamAdvisory/safetocall-integrations/issues/new"
+
+[dependency-groups]
+test = [
+  "pytest==9.2.0",
+  "pytest-asyncio==1.5.0",
+  "eth-account==0.14.0",
+]
+lint = ["ruff==0.17.6"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["agent_framework_safetocall"]
+
+[tool.hatch.build.targets.sdist]
+include = ["agent_framework_safetocall", "tests", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "T201"]
