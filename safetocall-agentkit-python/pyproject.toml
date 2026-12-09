@@ -1,0 +1,49 @@
+[project]
+name = "safetocall-agentkit"
+version = "0.1.0"
+description = "Coinbase AgentKit action provider: check an EVM contract before sending a transaction to it (recent proxy upgrade, queued timelock change, who can change it). Read-only; not an audit. Paid per call over x402."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "The Seam Sage (SafeToCall)" }]
+requires-python = ">=3.10"
+keywords = ["agentkit", "coinbase", "action-provider", "safetocall", "smart-contracts", "upgrades", "timelock", "x402", "ai-agents"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Operating System :: OS Independent",
+  "Topic :: Software Development :: Libraries",
+]
+dependencies = [
+  "coinbase-agentkit>=0.7.0,<1",
+  "requests>=2.31",
+  "pydantic>=2",
+  "web3>=7.6.0,<8",
+]
+
+[project.optional-dependencies]
+# pay_with_wallet: x402 v2. coinbase-agentkit <= 0.7.4 pins x402 < 2, so this extra needs a newer coinbase-agentkit.
+x402 = ["x402[requests]>=2.20.0"]
+
+[project.urls]
+Homepage = "https://safetocall.xyz"
+Documentation = "https://safetocall.xyz/docs"
+Repository = "https://github.com/AvrahamAdvisory/safetocall-integrations"
+Source = "https://github.com/AvrahamAdvisory/safetocall-integrations/tree/main/safetocall-agentkit-python"
+Issues = "https://github.com/AvrahamAdvisory/safetocall-integrations/issues"
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["safetocall_agentkit"]
+
+[tool.hatch.build.targets.sdist]
+include = ["safetocall_agentkit", "tests", "README.md", "LICENSE", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"

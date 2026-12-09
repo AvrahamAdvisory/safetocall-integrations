@@ -11,6 +11,9 @@ audit; every answer lists `not_checked[]`.
 | [`langchain-safetocall/`](langchain-safetocall/) | PyPI `langchain-safetocall` | LangChain tool + agent middleware |
 | [`agent-framework-safetocall/`](agent-framework-safetocall/) | PyPI `agent-framework-safetocall` | Microsoft Agent Framework function middleware + tool |
 | [`crewai-safetocall/`](crewai-safetocall/) | PyPI `crewai-safetocall` | CrewAI tool + before-tool-call hook |
+| [`safetocall-agentkit/`](safetocall-agentkit/) | npm `safetocall-agentkit` | Coinbase AgentKit action provider (TypeScript) |
+| [`safetocall-agentkit-python/`](safetocall-agentkit-python/) | PyPI `safetocall-agentkit` | Coinbase AgentKit action provider (Python) |
+| [`safetocall-goat-plugin/`](safetocall-goat-plugin/) | npm `safetocall-goat-plugin` | GOAT SDK plugin (`@goat-sdk/core` 0.5) |
 
 All packages call the same HTTP API (`GET https://safetocall.xyz/v1/contract/{chain_id}/{address}`) and share
 the same rules:
@@ -20,7 +23,7 @@ the same rules:
   `not_checked[]`, or a malformed answer is treated as no verdict (fail closed).
 - HTTP 402 is returned as data. A package pays only if you pass it an x402 client or a payer key yourself, with a
   spend cap. Price: from $0.02 per check ($0.02 cached, $0.05 fresh); 5 free checks/day per signing address.
-  Payments currently settle on Base Sepolia (testnet).
+  Payments settle in USDC on Base.
 - No install scripts. Packages never ask for or store seed phrases.
 
 The MCP server lives in [AvrahamAdvisory/safetocall-mcp](https://github.com/AvrahamAdvisory/safetocall-mcp); the

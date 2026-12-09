@@ -1,0 +1,62 @@
+{
+  "name": "safetocall-agentkit",
+  "version": "0.1.0",
+  "description": "Coinbase AgentKit action provider: check an EVM contract before sending a transaction to it (recent proxy upgrade, queued timelock change and its ETA, who can change it). Read-only; not an audit. Paid per call over x402.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "license": "MIT",
+  "author": "The Seam Sage (SafeToCall)",
+  "keywords": [
+    "agentkit",
+    "coinbase",
+    "action-provider",
+    "safetocall",
+    "smart-contracts",
+    "upgrades",
+    "timelock",
+    "x402",
+    "ai-agents"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AvrahamAdvisory/safetocall-integrations.git",
+    "directory": "safetocall-agentkit"
+  },
+  "homepage": "https://safetocall.xyz",
+  "bugs": {
+    "url": "https://github.com/AvrahamAdvisory/safetocall-integrations/issues"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.typecheck.json",
+    "test": "jest",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@x402/evm": "~2.27.0",
+    "@x402/fetch": "~2.27.0"
+  },
+  "peerDependencies": {
+    "@coinbase/agentkit": ">=0.10.0 <1.0.0",
+    "reflect-metadata": "^0.2.0",
+    "viem": "^2.0.0",
+    "zod": "^3.23.8 || ^4.0.0"
+  },
+  "devDependencies": {
+    "@coinbase/agentkit": "0.10.4",
+    "@types/jest": "29.5.14",
+    "@types/node": "20.17.27",
+    "jest": "29.7.0",
+    "reflect-metadata": "0.2.2",
+    "ts-jest": "29.3.0",
+    "typescript": "5.8.2"
+  }
+}
