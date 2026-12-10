@@ -1,7 +1,7 @@
 {
   "name": "safetocall",
-  "version": "0.1.0",
-  "description": "Check an EVM contract before an agent sends a transaction to it: recent upgrades, queued timelock changes and their execution time, and who can change the contract. Read-only. Paid per call over x402 (HTTP 402 is returned as data). Includes a Vercel AI SDK tool (safetocall/ai-sdk) and a pre-send guard helper.",
+  "version": "0.2.0",
+  "description": "SafeToCall: token and contract risk check before an AI agent swaps, approves or deposits on EVM chains. Tokens: honeypot and rug pull signals (simulated buy/sell, taxes, owner powers). Any contract: recent upgrades, queued timelock changes with ETA, who can change it. Read-only, not an audit. Free by default via the public MCP endpoint; full signed answer with an API key or x402. Includes a Vercel AI SDK / Mastra tool (safetocall/ai-sdk) and a pre-send guard.",
   "license": "MIT",
   "author": "The Seam Sage (SafeToCall)",
   "homepage": "https://safetocall.xyz",
@@ -13,7 +13,24 @@
   "bugs": {
     "url": "https://github.com/AvrahamAdvisory/safetocall-integrations/issues"
   },
-  "keywords": ["safetocall", "ai-sdk", "vercel-ai-sdk", "agents", "evm", "smart-contracts", "proxy-upgrade", "timelock", "x402"],
+  "keywords": [
+    "safetocall",
+    "ai-sdk",
+    "vercel-ai-sdk",
+    "mastra",
+    "agents",
+    "ai-agents",
+    "mcp",
+    "evm",
+    "token-risk",
+    "honeypot",
+    "rug-check",
+    "smart-contracts",
+    "proxy-upgrade",
+    "timelock",
+    "x402",
+    "pre-transaction"
+  ],
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -21,15 +38,32 @@
   "exports": {
     "./package.json": "./package.json",
     ".": {
-      "import": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
-      "require": { "types": "./dist/index.d.cts", "default": "./dist/index.cjs" }
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
     "./ai-sdk": {
-      "import": { "types": "./dist/ai-sdk.d.ts", "default": "./dist/ai-sdk.js" },
-      "require": { "types": "./dist/ai-sdk.d.cts", "default": "./dist/ai-sdk.cjs" }
+      "import": {
+        "types": "./dist/ai-sdk.d.ts",
+        "default": "./dist/ai-sdk.js"
+      },
+      "require": {
+        "types": "./dist/ai-sdk.d.cts",
+        "default": "./dist/ai-sdk.cjs"
+      }
     }
   },
-  "files": ["dist", "docs", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "docs",
+    "README.md",
+    "LICENSE"
+  ],
   "sideEffects": false,
   "engines": {
     "node": ">=20"
@@ -39,8 +73,12 @@
     "zod": "^3.25.76 || ^4.1.8"
   },
   "peerDependenciesMeta": {
-    "ai": { "optional": true },
-    "zod": { "optional": true }
+    "ai": {
+      "optional": true
+    },
+    "zod": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@types/node": "22.20.7",

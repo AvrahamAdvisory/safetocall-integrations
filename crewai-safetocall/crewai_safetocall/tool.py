@@ -15,15 +15,16 @@ from ._guard import Decision, Extractor, GuardConfig, evaluate
 logger = logging.getLogger("crewai_safetocall")
 
 DESCRIPTION = (
-    "Checks an EVM smart contract with the SafeToCall API (read-only; sends no transaction): "
-    "whether its code changed recently (for example a proxy upgrade), whether a timelock change "
-    "is queued against it and when it can execute, and who can change it (single key, multisig "
-    "with threshold, or timelock with delay). Useful before sending a transaction to a contract. "
-    "Output: JSON with verdict (no_flags_found, caution or stop), reason, block checked, evidence "
-    "links, not_checked and unknowns. no_flags_found means no listed check raised a warning "
-    "signal; it is not an audit and does not cover phishing, malware or logic bugs. Paid per call "
-    "over x402 (USDC) or via a daily free tier; without either, the output holds the HTTP 402 "
-    "payment requirements instead of a verdict."
+    "Checks an EVM token or contract with SafeToCall before a swap, token approval or deposit "
+    "(read-only; sends no transaction). Tokens: simulated buy/sell (honeypot, taxes), owner powers, "
+    "liquidity. Any contract: recent code change (for example a proxy upgrade), queued timelock "
+    "change and when it can execute, and who can change it (single key, multisig, timelock). "
+    "Input: chain_id and the 0x address of the token, spender or contract (not a ticker). Output: "
+    "JSON with verdict (no_flags_found, caution or stop), reason and not_checked (the full answer "
+    "adds evidence links, block checked and a signature). no_flags_found means no listed check "
+    "raised a warning signal; it is not an audit or a safety guarantee and does not cover "
+    "phishing, malware or logic bugs. Free by default (rate-limited condensed answer from the "
+    "public MCP endpoint); full signed answer with SAFETOCALL_API_KEY or x402 payment."
 )
 
 
@@ -65,7 +66,12 @@ class SafeToCallCheckTool(BaseTool):
                 name="SAFETOCALL_API_URL",
                 description="SafeToCall API base URL (default https://safetocall.xyz)",
                 required=False,
-            )
+            ),
+            EnvVar(
+                name="SAFETOCALL_API_KEY",
+                description="Optional SafeToCall API key for full signed answers (default: free check)",
+                required=False,
+            ),
         ]
     )
 
@@ -73,6 +79,10 @@ class SafeToCallCheckTool(BaseTool):
     http_client: Any | None = Field(default=None, exclude=True)
     async_http_client: Any | None = Field(default=None, exclude=True)
     free_tier_account: Any | None = Field(default=None, exclude=True)
+    api_key: str | None = Field(default=None, exclude=True, repr=False)
+    """Optional SafeToCall API key (prepaid checks; default env SAFETOCALL_API_KEY): full answer."""
+    mode: str = "auto"
+    """"auto" (free MCP unless a key/client/signer is set), "free" or "http"."""
     timeout: float = 30.0
 
     _client: SafeToCallClient = PrivateAttr()
@@ -85,6 +95,8 @@ class SafeToCallCheckTool(BaseTool):
             async_http_client=self.async_http_client,
             free_tier_account=self.free_tier_account,
             timeout=self.timeout,
+            api_key=self.api_key,
+            mode=self.mode,
         )
         self.api_base_url = self._client.api_base_url
 

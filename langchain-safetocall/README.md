@@ -1,8 +1,9 @@
 # langchain-safetocall
 
 LangChain integration for **SafeToCall**: before your agent sends a transaction, check whether the
-contract was upgraded recently, has a queued timelock change (and when it executes), and who can
-change it. Read-only. One call. Pay per call over x402.
+token or contract is a honeypot, was upgraded recently, has a queued timelock change (and when it
+executes), and who can change it. Read-only. One call. Free by default (public MCP endpoint, no key);
+full signed answer with an API key or x402.
 
 It contains:
 
@@ -28,8 +29,24 @@ pip install "langchain-safetocall[free-tier]" # + eth-account, to sign the daily
 ```python
 from langchain_safetocall import SafeToCallCheckTool
 
-tool = SafeToCallCheckTool()
-print(tool.invoke({"chain_id": 8453, "address": "0x..."}))
+tool = SafeToCallCheckTool()  # free by default: no key, no wallet
+out = tool.invoke({"chain_id": 8453, "address": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"})
+print(out)  # JSON: verdict no_flags_found | caution | stop, reason, not_checked[]
+```
+
+10-line agent (LangChain v1):
+
+```python
+from langchain.agents import create_agent
+from langchain_safetocall import SafeToCallCheckTool
+
+agent = create_agent(
+    "openai:gpt-5-mini",
+    tools=[SafeToCallCheckTool()],
+    system_prompt="Before any swap, approval or deposit, call check_contract_before_send on the "
+    "token/spender address. On stop: refuse. On caution: ask the user. Never call anything 'safe'.",
+)
+print(agent.invoke({"messages": [("user", "Can I approve 0x8335...2913 on Base?")]}))
 ```
 
 Output is JSON in the `safetocall/v0.2` answer schema: `verdict` (`no_flags_found` | `caution` |
@@ -54,26 +71,27 @@ fields (`proxy`, `control`, `pending_changes.operations[]`, `code_history`, `tok
   `token.checks_not_passed[]`.
 - There is no `deep` option (not offered by the public API; unknown query parameters get HTTP 400).
 
-### Paying / free tier
+### Free by default, full answer with a key or x402
 
-- **No configuration**: no payment is made. An unpaid call returns the HTTP 402 payment
-  requirements as JSON data (`"status": 402`, `payment_options`), not an exception.
-- **Free tier** (5 calls / signing address / UTC day): pass an `eth_account` account; the tool signs
-  `SafeToCall free tier|<checksummed address>|<YYYY-MM-DD>` (EIP-191, no funds move) and sends it
-  in `X-SafeToCall-Free`.
-
-  ```python
-  from eth_account import Account
-
-  tool = SafeToCallCheckTool(free_tier_account=Account.from_key(KEY_FROM_YOUR_SECRET_STORE))
-  ```
-- **x402 payment (USDC; from $0.02 per check ($0.02 cached, $0.05 fresh); 5 free checks/day per signing address)**: pass a client that pays 402 responses, for example from
-  the x402 Python SDK (`wrapHttpxWithPayment(x402_client)` gives an `httpx.AsyncClient`; use
-  `ainvoke`). Set a spend cap in the x402 client.
+- **No configuration (default)**: the check goes to the free public MCP endpoint
+  (`POST https://safetocall.xyz/mcp`, no account, no wallet, rate-limited per IP). The answer is
+  condensed: `verdict`, `reason`, `not_checked[]` (always), `verdict_signals[]` on a `stop`,
+  `unknowns[]` when short, and `"source": "free_mcp"`. Over the free limit you get an `error`
+  result (no verdict); the middleware treats it as "no verdict" (fail closed in `block` mode).
+- **API key (prepaid checks, full signed answer)**: `SafeToCallCheckTool(api_key=...)` or set
+  `SAFETOCALL_API_KEY`. The key is sent as `Authorization: Bearer` to the HTTP API.
+- **x402 payment (USDC on Base; $0.02 cached / $0.05 fresh)**: pass a client that pays 402
+  responses, for example from the x402 Python SDK (`wrapHttpxWithPayment(x402_client)` gives an
+  `httpx.AsyncClient`; use `ainvoke`). Set a spend cap in the x402 client.
 
   ```python
   tool = SafeToCallCheckTool(async_http_client=wrapHttpxWithPayment(x402_client))
   ```
+- **Signed daily free tier on the HTTP API** (5 calls / signing address / UTC day, full answer):
+  `SafeToCallCheckTool(free_tier_account=Account.from_key(KEY_FROM_YOUR_SECRET_STORE))`
+  (EIP-191 message, no funds move; needs the `free-tier` extra).
+- `mode="free"` / `mode="http"` force a route. With an HTTP route and no payment, an unpaid call
+  returns the HTTP 402 payment requirements as data (`"status": 402`), not an exception.
 
 Bad input is rejected locally (no request). The API answers 400 before any 402 for bad input and
 503 (not charged) when chain data is unavailable.

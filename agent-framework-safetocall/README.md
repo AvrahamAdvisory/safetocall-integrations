@@ -91,12 +91,15 @@ runs it with the summary attached.
 
 ## Paying / free tier
 
-No payment is made by default: an unpaid check returns the HTTP 402 payment requirements as data
-(in the tool output; in block mode with `fail_closed`, the function is not run).
-- Free tier (5 calls / signing address / UTC day):
-  `SafeToCallClient(free_tier_account=Account.from_key(...))`.
-- x402 (USDC; from $0.02 per check ($0.02 cached, $0.05 fresh); 5 free checks/day per signing address): `SafeToCallClient(async_http_client=wrapHttpxWithPayment(x402_client))`
+Free by default: with no key, client or signer, checks go to the free public MCP endpoint
+(`https://safetocall.xyz/mcp`, no account, rate-limited per IP) and return a condensed answer
+(verdict, reason, `not_checked[]`, `"source": "free_mcp"`). Over the free limit: no verdict (in
+block mode with `fail_closed`, the function is not run).
+- Full signed answer with prepaid checks: `SafeToCallClient(api_key=...)` or env `SAFETOCALL_API_KEY`.
+- x402 (USDC on Base; $0.02 cached / $0.05 fresh): `SafeToCallClient(async_http_client=wrapHttpxWithPayment(x402_client))`
   from the x402 Python SDK, with a spend cap set in the x402 client.
+- Signed daily free tier on the HTTP API (5 calls / signing address / UTC day):
+  `SafeToCallClient(free_tier_account=Account.from_key(...))`.
 
 Pass the client: `SafeToCallFunctionMiddleware([...], client=client)`,
 `create_safetocall_tool(client)`.

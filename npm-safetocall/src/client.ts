@@ -27,11 +27,29 @@ export interface FreeTierSigner {
   signMessage(args: { message: string }): Promise<string>;
 }
 
+export const MCP_PATH = "/mcp";
+export const MCP_TOOL_NAME = "check_contract_before_send";
+export const MCP_PROTOCOL_VERSION = "2025-06-18";
+export const API_KEY_ENV = "SAFETOCALL_API_KEY";
+
+/**
+ * Route of a check (option `route`).
+ * - "auto" (default): the FREE public MCP endpoint (`POST {apiUrl}/mcp`, no key, no wallet, rate-limited, condensed
+ *   answer) unless an `apiKey` (or env SAFETOCALL_API_KEY), a `fetch` (for example an x402-wrapped fetch) or a
+ *   `freeTierSigner` is given; then the HTTP API (`GET /v1/contract/...`).
+ * - "free": always the free MCP endpoint. "http": always the HTTP API (HTTP 402 is returned as data).
+ */
+export type CheckRoute = "auto" | "free" | "http";
+
 export interface CheckOptions {
-  /** Look-back window for "recent" code changes, 1..365 (server default 7). */
+  /** Look-back window for "recent" code changes, 1..365 (server default 7). Not used by the free route. */
   days?: number;
   /** Fetch to use. Pass an x402-wrapped fetch to pay per call; tests pass a mock. */
   fetch?: typeof fetch;
+  /** SafeToCall API key (prepaid checks): full signed answer. Default: env SAFETOCALL_API_KEY (Node). */
+  apiKey?: string;
+  /** Route (see CheckRoute). Default "auto". */
+  route?: CheckRoute;
   freeTierSigner?: FreeTierSigner;
   apiUrl?: string;
   timeoutMs?: number;
@@ -54,6 +72,8 @@ export type CheckResult =
       /** The answer exactly as returned (needed for signature verification). */
       raw: Record<string, unknown>;
       freeTierRemaining?: number;
+      /** "free_mcp" when the answer came from the free, condensed MCP route. */
+      source?: "free_mcp";
     }
   | {
       status: "payment_required";
@@ -152,15 +172,123 @@ export function validateCheckInput(chainId: unknown, address: unknown, days?: un
   return null;
 }
 
+function envApiKey(): string | undefined {
+  const p = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  const v = p?.env?.[API_KEY_ENV];
+  return v ? v : undefined;
+}
+
+/** Whether a check with these options goes to the free MCP endpoint. */
+export function usesFreeMcp(opts: CheckOptions = {}): boolean {
+  const route = opts.route ?? "auto";
+  if (route !== "auto") return route === "free";
+  return !(opts.apiKey ?? envApiKey()) && !opts.fetch && !opts.freeTierSigner;
+}
+
+/** JSON-RPC message from a JSON body or from the last `data:` line of an SSE body. */
+export function parseJsonRpc(body: string): Record<string, unknown> | null {
+  const text = body.trim();
+  const candidates = text.startsWith("{")
+    ? [text]
+    : text
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).trim())
+        .reverse();
+  for (const c of candidates) {
+    try {
+      const v = JSON.parse(c);
+      if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
+    } catch {
+      // next
+    }
+  }
+  return null;
+}
+
+async function checkFreeMcp(chainId: number, address: string, request: CheckRequest, opts: CheckOptions): Promise<CheckResult> {
+  const doFetch = opts.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => globalThis.fetch(input, init));
+  const timeout = AbortSignal.timeout(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const signal = opts.signal ? AbortSignal.any([opts.signal, timeout]) : timeout;
+  const res = await doFetch((opts.apiUrl ?? DEFAULT_API_URL).replace(/\/+$/, "") + MCP_PATH, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": MCP_PROTOCOL_VERSION,
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: MCP_TOOL_NAME, arguments: { chain_id: chainId, address } },
+    }),
+    redirect: "manual",
+    signal,
+  });
+  const body = await res.text();
+  if (!res.ok) {
+    return {
+      status: "error",
+      request,
+      httpStatus: res.status,
+      charged: false,
+      message: STATUS_MESSAGES[res.status] ?? `SafeToCall free MCP endpoint error (HTTP ${res.status})`,
+      details: body.slice(0, 500),
+    };
+  }
+  const msg = parseJsonRpc(body);
+  if (!msg) return { status: "error", request, httpStatus: res.status, charged: false, message: "SafeToCall free MCP answer was not JSON-RPC", details: body.slice(0, 500) };
+  if (msg.error !== undefined) {
+    return { status: "error", request, httpStatus: res.status, charged: false, message: "SafeToCall free MCP endpoint returned a JSON-RPC error (no verdict)", details: msg.error };
+  }
+  const result = (msg.result && typeof msg.result === "object" ? msg.result : {}) as {
+    content?: Array<{ type?: string; text?: string }>;
+    structuredContent?: unknown;
+    isError?: boolean;
+  };
+  let data: unknown = null;
+  const textItem = (result.content ?? []).find((c) => c && c.type === "text");
+  if (textItem) {
+    try {
+      data = JSON.parse(textItem.text ?? "");
+    } catch {
+      data = { error: String(textItem.text ?? "").slice(0, 500) };
+    }
+  }
+  if ((!data || typeof data !== "object") && result.structuredContent && typeof result.structuredContent === "object") {
+    data = result.structuredContent;
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return { status: "error", request, httpStatus: res.status, charged: false, message: "SafeToCall free MCP answer had no JSON content (no verdict)" };
+  }
+  if (result.isError) {
+    return {
+      status: "error",
+      request,
+      httpStatus: res.status,
+      charged: false,
+      message: `SafeToCall free check refused or failed (no verdict). For full answers without the free limit set ${API_KEY_ENV} (apiKey) or pay per call over x402.`,
+      details: data,
+    };
+  }
+  const raw = { ...(data as Record<string, unknown>), source: "free_mcp" };
+  return { status: "answer", request, answer: normalizeAnswer(raw), raw, source: "free_mcp" };
+}
+
 /** Checks one contract. Never throws. */
 export async function check(chainId: number, address: string, opts: CheckOptions = {}): Promise<CheckResult> {
   const request: CheckRequest = { chain_id: chainId, address, ...(opts.days !== undefined ? { days: opts.days } : {}) };
   const invalid = validateCheckInput(chainId, address, opts.days);
   if (invalid) return { status: "error", request, charged: false, message: invalid };
   try {
+    if (usesFreeMcp(opts)) return await checkFreeMcp(chainId, address, request, opts);
     const headers: Record<string, string> = { accept: "application/json" };
     let freeTierError: string | null = null;
-    if (opts.freeTierSigner) {
+    const apiKey = opts.apiKey ?? envApiKey();
+    if (apiKey) {
+      headers["authorization"] = `Bearer ${apiKey}`;
+    } else if (opts.freeTierSigner) {
       try {
         headers[FREE_TIER_HEADER] = await freeTierHeader(opts.freeTierSigner, opts.now ? opts.now() : new Date());
       } catch (e) {

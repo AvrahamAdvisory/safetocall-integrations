@@ -1,6 +1,12 @@
 export {
+  API_KEY_ENV,
   check,
   checkUrl,
+  MCP_PATH,
+  MCP_TOOL_NAME,
+  parseJsonRpc,
+  usesFreeMcp,
+  type CheckRoute,
   createClient,
   DEFAULT_API_URL,
   DEFAULT_TIMEOUT_MS,

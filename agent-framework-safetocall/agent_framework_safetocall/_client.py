@@ -1,4 +1,14 @@
-"""Minimal SafeToCall API client (one GET per check).
+"""Minimal SafeToCall API client (one request per check).
+
+Routes (2026-12-10):
+  - default (no payment configured): the FREE public MCP endpoint ``POST {api}/mcp``
+    (JSON-RPC ``tools/call`` of ``check_contract_before_send``; no key, no wallet, rate-limited,
+    condensed answer: verdict + reason + not_checked[]).
+  - ``api_key`` (or env ``SAFETOCALL_API_KEY``): ``GET /v1/contract/...`` with
+    ``Authorization: Bearer <key>`` -> the full signed answer, paid from the key's prepaid checks.
+  - an x402-paying ``http_client`` / ``async_http_client`` or a free-tier signer: the paid HTTP
+    route as before (HTTP 402 is returned as data).
+  ``mode="free"`` / ``mode="http"`` force a route.
 
 Every HTTP outcome is returned as data (a dict with ``kind`` = ``answer``, ``payment_required``
 or ``error``); the client does not raise for HTTP statuses. HTTP 402 is returned as
@@ -34,6 +44,11 @@ MAX_EVIDENCE = 8
 SUPPORTED_CHAIN_IDS = (1, 8453, 42161, 10, 137, 56)
 
 FREE_TIER_HEADER = "X-SafeToCall-Free"
+MCP_PATH = "/mcp"
+MCP_TOOL_NAME = "check_contract_before_send"
+MCP_PROTOCOL_VERSION = "2025-06-18"
+API_KEY_ENV = "SAFETOCALL_API_KEY"
+MODES = ("auto", "free", "http")
 FREE_TIER_MESSAGE_PREFIX = "SafeToCall free tier"
 ADDRESS_RE = re.compile(r"^0x[0-9a-fA-F]{40}$")
 
@@ -267,6 +282,13 @@ class SafeToCallClient:
             (EIP-191, no funds move) and sent. Needs the ``eth-account`` package.
         free_tier_header: Optional callable returning a ready ``X-SafeToCall-Free`` header value
             (for wallets that sign elsewhere). Used instead of ``free_tier_account``.
+        api_key: Optional SafeToCall API key (prepaid checks). Default: ``SAFETOCALL_API_KEY`` env
+            var. When set, the full signed answer is fetched with ``Authorization: Bearer``.
+        mode: ``"auto"`` (default): free MCP endpoint unless an API key, an HTTP client or a
+            free-tier signer is configured; ``"free"``: always the free MCP endpoint;
+            ``"http"``: always the HTTP API.
+        mcp_http_client / async_mcp_http_client: Optional clients with ``.post(url, json=...,
+            headers=..., timeout=...)`` used for the free MCP route (tests).
         timeout: Request timeout in seconds (default 30). A timeout is returned as an ``error``
             result without a verdict, which the guard handles like any other missing verdict
             (``fail_closed``).
@@ -283,8 +305,18 @@ class SafeToCallClient:
         free_tier_header: Callable[[], str] | None = None,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
         day: Callable[[], str] | None = None,
+        api_key: str | None = None,
+        mode: str = "auto",
+        mcp_http_client: Any | None = None,
+        async_mcp_http_client: Any | None = None,
     ) -> None:
+        if mode not in MODES:
+            raise ValueError(f"mode must be one of {MODES}, got {mode!r}")
         self.api_base_url = api_base_url or os.getenv("SAFETOCALL_API_URL") or DEFAULT_API_URL
+        self.api_key = api_key or os.getenv(API_KEY_ENV) or None
+        self.mode = mode
+        self.mcp_http_client = mcp_http_client
+        self.async_mcp_http_client = async_mcp_http_client
         self.http_client = http_client
         self.async_http_client = async_http_client
         self.free_tier_account = free_tier_account
@@ -295,8 +327,23 @@ class SafeToCallClient:
 
     # -- headers -----------------------------------------------------------------------------
 
+    def uses_free_mcp(self) -> bool:
+        """True when checks go to the free MCP endpoint (see ``mode``)."""
+        if self.mode != "auto":
+            return self.mode == "free"
+        return not (
+            self.api_key
+            or self.http_client is not None
+            or self.async_http_client is not None
+            or self.free_tier_account is not None
+            or self.free_tier_header is not None
+        )
+
     def _headers(self) -> tuple[dict[str, str], str | None]:
         headers = {"accept": "application/json"}
+        if self.api_key:
+            headers["authorization"] = f"Bearer {self.api_key}"
+            return headers, None
         try:
             if self.free_tier_header is not None:
                 headers[FREE_TIER_HEADER] = self.free_tier_header()
@@ -394,6 +441,136 @@ class SafeToCallClient:
             "request": {"chain_id": chain_id, "address": address, "days": days},
         }
 
+    # -- free MCP route ---------------------------------------------------------------------
+
+    def _mcp_request(self, chain_id: int, address: str) -> tuple[str, dict[str, Any], dict[str, str]]:
+        url = self.api_base_url.rstrip("/") + MCP_PATH
+        body = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "tools/call",
+            "params": {"name": MCP_TOOL_NAME, "arguments": {"chain_id": chain_id, "address": address}},
+        }
+        headers = {
+            "content-type": "application/json",
+            "accept": "application/json, text/event-stream",
+            "mcp-protocol-version": MCP_PROTOCOL_VERSION,
+        }
+        return url, body, headers
+
+    @staticmethod
+    def _interpret_mcp(
+        status: int, body_text: str, chain_id: int, address: str, days: int | None
+    ) -> dict[str, Any]:
+        request = {"chain_id": chain_id, "address": address, "days": days}
+        if not 200 <= status < 300:
+            return {
+                "kind": "error",
+                "status": status,
+                "message": STATUS_MESSAGES.get(
+                    status, f"SafeToCall free MCP endpoint error (HTTP {status})"
+                ),
+                "details": parse_body(body_text),
+                "request": request,
+            }
+        message = _parse_jsonrpc(body_text)
+        if message is None:
+            return {
+                "kind": "error",
+                "status": status,
+                "message": "SafeToCall free MCP answer was not JSON-RPC",
+                "details": body_text[:500],
+                "request": request,
+            }
+        if "error" in message:
+            return {
+                "kind": "error",
+                "status": status,
+                "message": "SafeToCall free MCP endpoint returned a JSON-RPC error (no verdict)",
+                "details": message.get("error"),
+                "request": request,
+            }
+        result = message.get("result") if isinstance(message.get("result"), dict) else {}
+        data: Any = None
+        for item in result.get("content") or []:
+            if isinstance(item, dict) and item.get("type") == "text":
+                try:
+                    data = json.loads(item.get("text") or "")
+                except ValueError:
+                    data = {"error": str(item.get("text"))[:500]}
+                break
+        if not isinstance(data, dict) and isinstance(result.get("structuredContent"), dict):
+            data = result["structuredContent"]
+        if not isinstance(data, dict):
+            return {
+                "kind": "error",
+                "status": status,
+                "message": "SafeToCall free MCP answer had no JSON content (no verdict)",
+                "request": request,
+            }
+        if result.get("isError"):
+            return {
+                "kind": "error",
+                "status": status,
+                "message": (
+                    "SafeToCall free check refused or failed (no verdict). For full answers "
+                    f"without the free limit set {API_KEY_ENV} or pay per call over x402."
+                ),
+                "details": data,
+                "request": request,
+            }
+        formatted = format_answer(data, chain_id, address, days)
+        formatted["source"] = "free_mcp"
+        if days is not None:
+            formatted["days_note"] = "days is not used by the free check (server default window)"
+        return {"kind": "answer", "answer": formatted}
+
+    def _check_mcp(self, chain_id: int, address: str, days: int | None) -> dict[str, Any]:
+        url, body, headers = self._mcp_request(chain_id, address)
+        try:
+            if self.mcp_http_client is not None:
+                response = self.mcp_http_client.post(
+                    url, json=body, headers=headers, timeout=self.timeout
+                )
+            else:
+                with httpx.Client(follow_redirects=False) as client:
+                    response = client.post(url, json=body, headers=headers, timeout=self.timeout)
+            return self._interpret_mcp(
+                response.status_code, response.text, chain_id, address, days
+            )
+        except Exception as e:
+            return {
+                "kind": "error",
+                "status": None,
+                "message": _failure_message(e),
+                "details": f"{type(e).__name__}: {e}",
+                "request": {"chain_id": chain_id, "address": address, "days": days},
+            }
+
+    async def _acheck_mcp(self, chain_id: int, address: str, days: int | None) -> dict[str, Any]:
+        url, body, headers = self._mcp_request(chain_id, address)
+        try:
+            if self.async_mcp_http_client is not None:
+                response = await self.async_mcp_http_client.post(
+                    url, json=body, headers=headers, timeout=self.timeout
+                )
+            else:
+                async with httpx.AsyncClient(follow_redirects=False) as client:
+                    response = await client.post(
+                        url, json=body, headers=headers, timeout=self.timeout
+                    )
+            return self._interpret_mcp(
+                response.status_code, response.text, chain_id, address, days
+            )
+        except Exception as e:
+            return {
+                "kind": "error",
+                "status": None,
+                "message": _failure_message(e),
+                "details": f"{type(e).__name__}: {e}",
+                "request": {"chain_id": chain_id, "address": address, "days": days},
+            }
+
     # -- public API --------------------------------------------------------------------------
 
     def check(self, chain_id: int, address: str, days: int | None = None) -> dict[str, Any]:
@@ -401,6 +578,8 @@ class SafeToCallClient:
         problem = validate_request(chain_id, address, days)
         if problem:
             return self._invalid(problem, chain_id, address, days)
+        if self.uses_free_mcp():
+            return self._check_mcp(chain_id, address, days)
         url = build_check_url(self.api_base_url, chain_id, address, days)
         headers, free_tier_error = self._headers()
         try:
@@ -432,6 +611,8 @@ class SafeToCallClient:
         problem = validate_request(chain_id, address, days)
         if problem:
             return self._invalid(problem, chain_id, address, days)
+        if self.uses_free_mcp():
+            return await self._acheck_mcp(chain_id, address, days)
         url = build_check_url(self.api_base_url, chain_id, address, days)
         headers, free_tier_error = self._headers()
         try:
@@ -459,6 +640,24 @@ class SafeToCallClient:
                 "details": f"{type(e).__name__}: {e}",
                 "request": {"chain_id": chain_id, "address": address, "days": days},
             }
+
+
+def _parse_jsonrpc(body_text: str) -> dict[str, Any] | None:
+    """JSON-RPC message from a JSON body or from the last ``data:`` line of an SSE body."""
+    text = body_text.strip()
+    candidates = [text]
+    if not text.startswith("{"):
+        candidates = [
+            line[5:].strip() for line in text.splitlines() if line.startswith("data:")
+        ][::-1]
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+        except ValueError:
+            continue
+        if isinstance(parsed, dict):
+            return parsed
+    return None
 
 
 def result_to_json(result: dict[str, Any]) -> str:

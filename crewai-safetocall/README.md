@@ -25,10 +25,17 @@ agent = Agent(role="...", goal="...", backstory="...", tools=[SafeToCallCheckToo
 ```
 
 Arguments: `chain_id` (1, 8453, 42161, 10, 137, 56), `address`, optional `days` (1-365). Output is
-JSON (`verdict`, `reason`, `checked_at_block`, `evidence`, `not_checked`, `unknowns`, ...). An unpaid
-call returns the HTTP 402 payment requirements as JSON data. Free tier:
-`SafeToCallCheckTool(free_tier_account=Account.from_key(...))`; x402 payment: pass an x402-paying
-`http_client` (e.g. `x402_requests(x402_client)` from the x402 Python SDK) or `async_http_client`.
+JSON (`verdict` = `no_flags_found` | `caution` | `stop`, `reason`, `not_checked`, `unknowns`, ...).
+
+- **Default: free.** No key and no wallet: the check goes to the free public MCP endpoint
+  (`https://safetocall.xyz/mcp`, rate-limited per IP) and returns a condensed answer (verdict,
+  reason, `not_checked[]`, `"source": "free_mcp"`). Over the limit: an error result, no verdict.
+- **Full signed answer** (evidence links, block, signature): `SafeToCallCheckTool(api_key=...)` or
+  env `SAFETOCALL_API_KEY` (prepaid checks), or pass an x402-paying `http_client` (e.g.
+  `x402_requests(x402_client)` from the x402 Python SDK) / `async_http_client` (USDC on Base,
+  $0.02 cached / $0.05 fresh). Signed daily free tier on the HTTP API:
+  `SafeToCallCheckTool(free_tier_account=Account.from_key(...))`.
+- `no_flags_found` is never "safe": it means no listed check raised a warning signal.
 
 ## Optional pre-send guard (CrewAI tool hooks)
 

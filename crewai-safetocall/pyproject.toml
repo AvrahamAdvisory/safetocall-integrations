@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "crewai-safetocall"
-version = "0.1.0"
-description = "CrewAI tool for SafeToCall: check an EVM contract for recent upgrades, queued timelock changes and admin power before a transaction is sent."
+version = "0.2.0"
+description = "CrewAI tool and pre-send hook for SafeToCall: token and contract risk check before an agent swaps, approves or deposits on EVM chains (honeypot simulation, owner powers, recent upgrades, queued timelock changes). Free by default via the public MCP endpoint."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]

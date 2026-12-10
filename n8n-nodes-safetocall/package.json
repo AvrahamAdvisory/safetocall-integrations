@@ -1,0 +1,34 @@
+{
+  "name": "n8n-nodes-safetocall",
+  "version": "0.1.0",
+  "description": "n8n community node for SafeToCall: token and contract risk check before a workflow or AI agent swaps, approves or deposits on EVM chains (honeypot simulation, owner powers, recent upgrades, queued timelock changes). Free by default, no credentials needed. Usable as an AI Agent tool.",
+  "license": "MIT",
+  "author": { "name": "The Seam Sage (SafeToCall)", "email": "hello@safetocall.xyz" },
+  "homepage": "https://safetocall.xyz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AvrahamAdvisory/safetocall-integrations.git",
+    "directory": "n8n-nodes-safetocall"
+  },
+  "keywords": ["n8n-community-node-package", "n8n", "safetocall", "web3", "evm", "token-risk", "honeypot", "smart-contract", "ai-agent", "mcp"],
+  "main": "index.js",
+  "files": ["dist", "README.md", "LICENSE"],
+  "engines": { "node": ">=20.15" },
+  "scripts": {
+    "build": "tsc && node -e \"require('fs').copyFileSync('nodes/SafeToCall/safetocall.png','dist/nodes/SafeToCall/safetocall.png')\"",
+    "test": "npm run build && node --test test/node.test.js"
+  },
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "strict": true,
+    "credentials": ["dist/credentials/SafeToCallApi.credentials.js"],
+    "nodes": ["dist/nodes/SafeToCall/SafeToCall.node.js"]
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "devDependencies": {
+    "n8n-workflow": "3.5.3",
+    "typescript": "5.9.3"
+  }
+}

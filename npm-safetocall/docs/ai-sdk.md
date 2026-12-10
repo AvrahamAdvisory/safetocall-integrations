@@ -22,7 +22,8 @@ Input (`inputSchema`, zod):
 | `address` | string | `0x` + 40 hex characters |
 | `days` | integer 1..365, optional | look-back window for recent code changes (server default 7) |
 
-Options (`opts`): `fetch` (x402-paying fetch or a mock), `freeTierSigner`, `apiUrl`, `timeoutMs` (default 30000;
+Options (`opts`): `apiKey` (prepaid checks, full answer), `route` (`"auto"` default = free MCP endpoint unless a key,
+`fetch` or signer is given; `"free"`; `"http"`), `fetch` (x402-paying fetch or a mock), `freeTierSigner`, `apiUrl`, `timeoutMs` (default 30000;
 an already-seen or watched contract is answered with a warm p95 under 2 s, a brand-new contract or token can take up
 to ~25 s, so keep it at 30000 or more), `fullAnswer` (return every answer field instead of the compact view).
 
@@ -55,10 +56,15 @@ gives `verdict: null` with a `malformed` reason. Check the signature with `verif
 HTTP 402 is returned as `{ "status": "payment_required", "charged": false, "paymentOptions": [...] }`, so the model
 can report that payment is not configured instead of failing.
 
-## 2. Paying
+## 2. Free by default, paying for the full answer
+
+- No options: the free public MCP endpoint (`https://safetocall.xyz/mcp`, rate-limited per IP). Condensed answer
+  (`verdict`, `reason`, `not_checked`, `verdict_signals` on a stop, `unknowns`, `"source": "free_mcp"`); fields that
+  only the full answer has (`checked_at_block`, `evidence`, `signature`, highlights) are empty.
+- API key with prepaid checks: `safeToCallTools({ apiKey })` or env `SAFETOCALL_API_KEY`.
 
 - Per call over x402 (USDC, from $0.02 per check ($0.02 cached, $0.05 fresh); 5 free checks/day per signing address): `safeToCallTools({ fetch: wrapFetchWithPayment(fetch, x402Client) })`, see the
-  README for a spend-capped x402 client. Note: Base Sepolia testnet until the mainnet launch.
+  README for a spend-capped x402 client. Note: payments settle in USDC on Base mainnet (eip155:8453).
 - Free tier, 5 calls per signing address per UTC day: `safeToCallTools({ freeTierSigner: privateKeyToAccount(key) })`.
   The key only signs a daily EIP-191 message; use a key that holds no funds.
 

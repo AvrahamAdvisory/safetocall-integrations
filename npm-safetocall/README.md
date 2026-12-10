@@ -1,13 +1,31 @@
 # safetocall
 
-SafeToCall: before your agent sends a transaction, check whether the contract was upgraded recently, has a queued
-timelock change (and when it executes), and who can change it. Read-only. One call. Pay per call over x402.
+SafeToCall: before your agent swaps, approves or deposits, check the token or contract: honeypot (simulated
+buy/sell, taxes), owner powers, a recent upgrade, a queued timelock change (and when it executes), and who can change
+it. Read-only. One call. **Free by default** (public MCP endpoint, no key, no wallet); full signed answer with an API
+key or x402.
 
 This package is a small client for the SafeToCall API with no runtime dependencies, plus:
 
 - `safetocall/ai-sdk`: a [Vercel AI SDK](https://ai-sdk.dev) tool (`ai@7`, built with `tool({ inputSchema })`) and a
   wrapper that checks the destination of your own transaction-sending tool before it runs.
 - a pre-send guard helper (`preSendCheck`) for any other framework.
+- works in [Mastra](https://mastra.ai) as is (Mastra agents accept AI SDK tools), see below.
+
+## 10-line example (Vercel AI SDK)
+
+```ts
+import { generateText, isStepCount } from "ai";
+import { safeToCallTools } from "safetocall/ai-sdk";
+
+const { text } = await generateText({
+  model: "openai/gpt-5-mini",
+  system: "Before any swap, approval or deposit, call check_contract_before_send. On stop: refuse. On caution: ask.",
+  prompt: "Can I approve 0x6fF5693b99212Da76ad316178A184AB56D299b43 on Base?",
+  tools: safeToCallTools(),          // free by default; safeToCallTools({ apiKey }) for full signed answers
+  stopWhen: isStepCount(3),
+});
+```
 
 ## What an answer contains
 
@@ -60,7 +78,16 @@ switch (result.status) {
 }
 ```
 
-`check(chainId, address, { days, fetch, freeTierSigner, apiUrl, timeoutMs, signal })` never throws for HTTP outcomes.
+`check(chainId, address, { days, fetch, apiKey, route, freeTierSigner, apiUrl, timeoutMs, signal })` never throws for
+HTTP outcomes.
+
+- **Routes.** Default (`route: "auto"`): with no `apiKey` (or env `SAFETOCALL_API_KEY`), no `fetch` and no
+  `freeTierSigner`, the check goes to the **free** public MCP endpoint (`POST https://safetocall.xyz/mcp`, rate-limited
+  per IP). The answer is condensed: `verdict`, `reason`, `not_checked[]` (always), `verdict_signals[]` on a stop,
+  `unknowns[]`, and `result.source === "free_mcp"`. Over the free limit you get `{ status: "error" }` (no verdict; the
+  guard fails closed in block mode). `route: "free"` / `route: "http"` force a route.
+- **API key (prepaid checks):** `check(..., { apiKey })` sends `Authorization: Bearer` to the HTTP API and returns the
+  full signed answer.
 
 - Response time: an already-seen or watched contract is answered with a warm p95 under 2 s; a brand-new contract or
   token can take up to ~25 s (cold p95 under 25 s). `timeoutMs` defaults to 30000; keep it at 30000 or more for full
@@ -69,7 +96,7 @@ switch (result.status) {
 - Chains: 1 Ethereum, 8453 Base, 42161 Arbitrum One, 10 Optimism, 137 Polygon, 56 BSC. Other ids and malformed
   addresses are rejected locally, before any request.
 - **Paying per call (x402, USDC; from $0.02 per check ($0.02 cached, $0.05 fresh); 5 free checks/day per signing address):** pass a fetch wrapped with an x402 client. This package never sees a key.
-  Note: payments run on Base Sepolia testnet (`eip155:84532`) until the mainnet launch (`eip155:8453`).
+  Note: payments settle in USDC on Base mainnet (`eip155:8453`); the 402 states the network, asset and amount.
 
   ```ts
   import { wrapFetchWithPayment, x402Client } from "@x402/fetch";
@@ -85,7 +112,7 @@ switch (result.status) {
 - **Free tier (5 calls per signing address per UTC day):** pass `freeTierSigner` (any object with an EIP-55
   `address` and `signMessage`, for example a viem account). It signs
   `SafeToCall free tier|<address>|<YYYY-MM-DD>` (EIP-191); no funds move.
-- Without either, the result is `{ status: "payment_required", charged: false, paymentOptions }`.
+- On the HTTP route without payment, the result is `{ status: "payment_required", charged: false, paymentOptions }`.
 - Signature checks (free): `verifyAnswer(result.raw)` POSTs the answer as returned to `/v1/verify` (signature AND
   unedited body); `verifySignature(message, signature)` calls `GET /v1/verify?message=..&signature=..` (signature
   only); `getSigner()` reads `GET /v1/signer`.
@@ -99,10 +126,28 @@ import { safeToCallTools } from "safetocall/ai-sdk";
 const { text } = await generateText({
   model: "openai/gpt-5-mini",
   prompt: "Before I deposit into 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 on Base: was it upgraded recently, is a change queued, and who can change it?",
-  tools: safeToCallTools({ freeTierSigner }),   // or { fetch: x402Fetch }
+  tools: safeToCallTools(),   // free; or { apiKey }, { fetch: x402Fetch }, { freeTierSigner }
   stopWhen: isStepCount(3),
 });
 ```
+
+## Mastra
+
+Mastra agents accept Vercel AI SDK tools, so the same tool works unchanged:
+
+```ts
+import { Agent } from "@mastra/core/agent";
+import { checkContractTool } from "safetocall/ai-sdk";
+
+export const walletAgent = new Agent({
+  name: "wallet",
+  instructions: "Before any swap, approval or deposit, call check_contract_before_send. On stop: refuse. On caution: ask.",
+  model: "openai/gpt-5-mini",
+  tools: { check_contract_before_send: checkContractTool() },
+});
+```
+
+Or connect the MCP server itself with `@mastra/mcp`: `new MCPClient({ servers: { safetocall: { url: new URL("https://safetocall.xyz/mcp") } } })`.
 
 See [docs/ai-sdk.md](docs/ai-sdk.md) for the tool output, `guardSendTool`, and an offline example
 (`examples/ai-sdk-basic`, mocked model and mocked fetch).
@@ -112,7 +157,7 @@ See [docs/ai-sdk.md](docs/ai-sdk.md) for the tool output, `guardSendTool`, and a
 ```ts
 import { preSendCheck } from "safetocall";
 
-const decision = await preSendCheck({ chainId: tx.chainId, to: tx.to }, { mode: "block", fetch: x402Fetch });
+const decision = await preSendCheck({ chainId: tx.chainId, to: tx.to }, { mode: "block" }); // free route by default
 if (!decision.allow) throw new Error(decision.reason);
 ```
 

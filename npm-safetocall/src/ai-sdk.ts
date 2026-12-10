@@ -15,17 +15,16 @@ import { preSendCheck, type GuardDecision, type GuardOptions, type PreSendTarget
 
 export const TOOL_NAME = "check_contract_before_send";
 
-/** Factual description shown to the model. Payments settle on Base Sepolia (testnet) until the mainnet switch. */
+/** Factual description shown to the model. Payments settle in USDC on Base mainnet (eip155:8453). */
 export const TOOL_DESCRIPTION =
-  "Read-only check of an EVM contract address on chain 1 (Ethereum), 8453 (Base), 42161 (Arbitrum One), " +
-  "10 (Optimism), 137 (Polygon) or 56 (BSC). Reports whether the contract's code changed recently (proxy upgrade " +
-  "or new deployment), timelock or governance changes queued against it and when they execute, and which " +
-  "addresses, multisigs or timelocks can change it. Useful before sending a transaction to, or approving, a " +
-  "contract. Verdict is no_flags_found, caution or stop; no_flags_found means none of the listed checks raised a " +
-  "warning signal. It is not an audit and does not detect phishing, malware or logic bugs; not_checked lists what " +
-  "the answer did not cover. Each call costs 0.02 USDC (cached) or 0.05 USDC (fresh) over x402 unless the free " +
-  "tier applies; without payment " +
-  "the result has status payment_required and nothing is charged.";
+  "Checks an EVM token or contract before a swap, token approval or deposit (read-only; sends no transaction) on " +
+  "chain 1 (Ethereum), 8453 (Base), 42161 (Arbitrum One), 10 (Optimism), 137 (Polygon) or 56 (BSC). Tokens: " +
+  "simulated buy/sell (honeypot, taxes), owner powers, liquidity. Any contract: recent code change (proxy upgrade), " +
+  "queued timelock or governance change and when it executes, and who can change it. Input: the 0x address of the " +
+  "token, spender or contract (not a ticker). Verdict is no_flags_found, caution or stop; no_flags_found means none " +
+  "of the listed checks raised a warning signal - it is not an audit or a safety guarantee and does not detect " +
+  "phishing, malware or logic bugs; not_checked lists what the answer did not cover. On stop: do not send. On " +
+  "caution: tell the user the reason and ask first.";
 
 export const checkContractInputSchema = z.object({
   chainId: z
@@ -35,7 +34,7 @@ export const checkContractInputSchema = z.object({
   address: z
     .string()
     .regex(/^0x[0-9a-fA-F]{40}$/, "0x followed by 40 hex characters")
-    .describe("Contract address the transaction would be sent to"),
+    .describe("0x address of the token, spender or contract the transaction would touch"),
   days: z
     .number()
     .int()
@@ -67,6 +66,7 @@ export function toolOutput(result: CheckResult, fullAnswer = false): Record<stri
     ...(a.verdict_as_returned !== undefined ? { verdict_as_returned: a.verdict_as_returned } : {}),
     ...(a.malformed !== undefined ? { malformed: a.malformed } : {}),
     verdict_meaning: a.verdict_meaning,
+    ...(result.source ? { source: result.source } : {}),
     reason: a.reason,
     checked_at_block: a.checked_at_block,
     recent_code_changes: a.highlights.code_changes,
