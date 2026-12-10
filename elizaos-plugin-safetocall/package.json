@@ -9,7 +9,7 @@
   "packageType": "plugin",
   "platform": "node",
   "license": "MIT",
-  "author": "The Seam Sage (SafeToCall)",
+  "author": { "name": "SafeToCall", "email": "hello@safetocall.xyz", "url": "https://safetocall.xyz" },
   "keywords": ["plugin", "elizaos", "elizaos-plugins", "safetocall", "smart-contracts", "upgrades", "timelock", "x402"],
   "repository": {
     "type": "git",

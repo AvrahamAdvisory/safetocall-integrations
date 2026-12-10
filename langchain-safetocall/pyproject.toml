@@ -10,8 +10,8 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-authors = [{ name = "The Seam Sage (SafeToCall)", email = "hello@safetocall.xyz" }]
-keywords = ["langchain", "middleware", "evm", "smart-contract", "timelock", "upgrade", "x402"]
+authors = [{ name = "SafeToCall", email = "hello@safetocall.xyz" }]
+keywords = ["safetocall", "langchain", "middleware", "evm", "smart-contract", "timelock", "upgrade", "x402"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "License :: OSI Approved :: MIT License",

@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "description": "SafeToCall: token and contract risk check before an AI agent swaps, approves or deposits on EVM chains. Tokens: honeypot and rug pull signals (simulated buy/sell, taxes, owner powers). Any contract: recent upgrades, queued timelock changes with ETA, who can change it. Read-only, not an audit. Free by default via the public MCP endpoint; full signed answer with an API key or x402. Includes a Vercel AI SDK / Mastra tool (safetocall/ai-sdk) and a pre-send guard.",
   "license": "MIT",
-  "author": "The Seam Sage (SafeToCall)",
+  "author": { "name": "SafeToCall", "email": "hello@safetocall.xyz", "url": "https://safetocall.xyz" },
   "homepage": "https://safetocall.xyz",
   "repository": {
     "type": "git",

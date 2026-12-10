@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "n8n community node for SafeToCall: token and contract risk check before a workflow or AI agent swaps, approves or deposits on EVM chains (honeypot simulation, owner powers, recent upgrades, queued timelock changes). Free by default, no credentials needed. Usable as an AI Agent tool.",
   "license": "MIT",
-  "author": { "name": "The Seam Sage (SafeToCall)", "email": "hello@safetocall.xyz" },
+  "author": { "name": "SafeToCall", "email": "hello@safetocall.xyz", "url": "https://safetocall.xyz" },
   "homepage": "https://safetocall.xyz",
   "repository": {
     "type": "git",

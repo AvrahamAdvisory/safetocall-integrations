@@ -1,4 +1,4 @@
-# SafeToCall integrations
+# <img src="https://safetocall.xyz/logo.png" alt="SafeToCall logo" width="32" height="32"> SafeToCall integrations
 
 Framework packages for [SafeToCall](https://safetocall.xyz): a read-only token and contract risk check before an AI
 agent swaps, approves or deposits on EVM chains - honeypot (simulated buy/sell, taxes), owner powers, recent upgrade,
