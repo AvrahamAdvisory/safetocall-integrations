@@ -1,12 +1,26 @@
 # <img src="https://safetocall.xyz/logo.png" alt="SafeToCall logo" width="32" height="32"> SafeToCall integrations
 
-Framework packages for [SafeToCall](https://safetocall.xyz): a read-only token and contract risk check before an AI
-agent swaps, approves or deposits on EVM chains - honeypot (simulated buy/sell, taxes), owner powers, recent upgrade,
-queued timelock change (and when it executes), who can change it. Not an audit; every answer lists `not_checked[]`.
+Framework packages for [SafeToCall](https://safetocall.xyz): token and contract risk check for AI agents before a
+swap, approval or deposit on EVM chains: honeypot and rug-pull signals (simulated buy/sell, taxes, owner powers),
+recent proxy upgrades, queued timelock changes (and when they execute), who can change the contract. Read-only.
+Not an audit; every answer lists `not_checked[]`.
 
 **Free by default** (2026-12-10 releases): with no key and no wallet, the Python and TypeScript packages call the free
 public MCP endpoint `https://safetocall.xyz/mcp` (rate-limited per IP, condensed answer). An API key
 (`SAFETOCALL_API_KEY`) or an x402 client gives the full signed answer.
+
+## Use it for
+
+- **Check a token before a swap** - simulated buy and sell, buy/sell tax, owner powers: [safetocall.xyz/check/before-swap](https://safetocall.xyz/check/before-swap)
+- **Is this token a honeypot?** - if the simulated sell reverts, the verdict is `stop`: [safetocall.xyz/check/honeypot](https://safetocall.xyz/check/honeypot)
+- **Rug pull check** - what the owner can still do (mint, pause, blacklist, change fees) and the liquidity: [safetocall.xyz/check/rug-pull](https://safetocall.xyz/check/rug-pull)
+- **Token risk check for an AI agent**: [safetocall.xyz/check/token-risk](https://safetocall.xyz/check/token-risk)
+- **Check the spender before an approve** - recent upgrade, queued timelock change, single key / multisig / timelock: [safetocall.xyz/check/before-approve](https://safetocall.xyz/check/before-approve)
+- **Contract upgrade check** - was the code changed recently (proxy upgrade), who can upgrade it: [safetocall.xyz/check/contract-upgrade](https://safetocall.xyz/check/contract-upgrade)
+- **Timelock check** - queued changes and when they can execute: [safetocall.xyz/check/timelock](https://safetocall.xyz/check/timelock)
+- **Any contract before a transaction**: [safetocall.xyz/check/before-transaction](https://safetocall.xyz/check/before-transaction)
+
+## Packages
 
 | Folder | Package | What |
 |---|---|---|
