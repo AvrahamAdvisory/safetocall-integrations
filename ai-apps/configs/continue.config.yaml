@@ -1,0 +1,9 @@
+# Continue (VS Code / JetBrains extension): ~/.continue/config.yaml (or a block in .continue/mcpServers/safetocall.yaml).
+# hub.continue.dev is retired (2026), so this is a local config only.
+name: SafeToCall
+version: 0.0.1
+schema: v1
+mcpServers:
+  - name: SafeToCall
+    type: streamable-http
+    url: https://safetocall.xyz/mcp

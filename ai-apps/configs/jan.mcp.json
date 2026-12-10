@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "safetocall": {
+      "url": "https://safetocall.xyz/mcp",
+      "type": "http",
+      "active": true
+    }
+  }
+}

@@ -17,6 +17,7 @@ public MCP endpoint `https://safetocall.xyz/mcp` (rate-limited per IP, condensed
 | [`crewai-safetocall/`](crewai-safetocall/) | PyPI `crewai-safetocall` | CrewAI tool + before-tool-call hook |
 | [`openai-agents-safetocall/`](openai-agents-safetocall/) | PyPI `openai-agents-safetocall` | OpenAI Agents SDK function tool + tool input guardrail |
 | [`pydantic-ai-safetocall/`](pydantic-ai-safetocall/) | PyPI `pydantic-ai-safetocall` | Pydantic AI tool + pre-send guard toolset |
+| [`ai-apps/`](ai-apps/) | - | Ready configs for AI apps: OpenAPI 3.1 (GPT Actions, Open WebUI, Dify, Coze, Copilot Studio), Open WebUI tool, LibreChat / Continue / Jan / Windsurf / Zed configs, Cursor / VS Code / LM Studio deep links |
 | [`n8n-nodes-safetocall/`](n8n-nodes-safetocall/) | npm `n8n-nodes-safetocall` | n8n community node (usable as an AI Agent tool), no credentials needed |
 | [`safetocall-agentkit/`](safetocall-agentkit/) | npm `safetocall-agentkit` | Coinbase AgentKit action provider (TypeScript) |
 | [`safetocall-agentkit-python/`](safetocall-agentkit-python/) | PyPI `safetocall-agentkit` | Coinbase AgentKit action provider (Python) |

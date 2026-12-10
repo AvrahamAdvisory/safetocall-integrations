@@ -1,0 +1,10 @@
+# LibreChat: add to librechat.yaml (server owner), then restart. Free, no key.
+mcpServers:
+  safetocall:
+    type: streamable-http
+    url: https://safetocall.xyz/mcp
+    timeout: 60000
+    serverInstructions: >-
+      Before any swap, token approval or deposit, call check_contract_before_send with chain_id and the 0x address of
+      the token, spender or contract. Show verdict, reason and every not_checked item. On stop advise not to send; on
+      caution let the user decide. Never call anything "safe".
