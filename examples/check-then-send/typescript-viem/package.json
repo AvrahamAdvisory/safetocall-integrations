@@ -1,0 +1,21 @@
+{
+  "name": "check-then-send-viem",
+  "private": true,
+  "type": "module",
+  "description": "Check, then send: SafeToCall pre-send check around a stubbed viem sendTransaction.",
+  "scripts": {
+    "start": "tsx src/main.ts",
+    "test": "tsx --test test/offline.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "safetocall": "0.2.1",
+    "viem": "^2.58.10"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3"
+  },
+  "engines": { "node": ">=20" }
+}

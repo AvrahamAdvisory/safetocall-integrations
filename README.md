@@ -54,3 +54,7 @@ Claude Code plugin and the agent skill in
 
 Docs: https://safetocall.xyz/docs - Security: see [SECURITY.md](SECURITY.md) - License: MIT (each package has its own
 `LICENSE`).
+
+## Example: check, then send
+
+[`examples/check-then-send`](examples/check-then-send) is a small runnable agent (Python + LangChain, and TypeScript + viem) that checks the contract before a stubbed send: `stop` is refused, `caution` goes to a person or a preset limit, `no_flags_found` proceeds and prints `not_checked`, and any failure or timeout goes to a person, never a silent pass. [`RECIPE.md`](examples/check-then-send/RECIPE.md) is a one-page pre-send recipe for wallet and agent platforms. No private key is used.

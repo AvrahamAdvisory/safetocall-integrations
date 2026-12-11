@@ -1,0 +1,2 @@
+langchain-safetocall==0.2.1
+pytest>=9
