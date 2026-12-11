@@ -56,7 +56,9 @@ describe("preSendCheck", () => {
   it("off mode and missing destination make no request", async () => {
     const m = mockFetch();
     expect(await preSendCheck({ chainId: 1, to: ADDR }, { fetch: m.fetch, mode: "off" })).toMatchObject({ allow: true, checked: false });
-    expect(await preSendCheck({ chainId: 1, to: null }, { fetch: m.fetch, mode: "block" })).toMatchObject({ allow: true, checked: false });
+    // 0.2.1: block mode fails closed when there is no destination to check; warn mode runs with checked:false
+    expect(await preSendCheck({ chainId: 1, to: null }, { fetch: m.fetch, mode: "block" })).toMatchObject({ allow: false, checked: false });
+    expect(await preSendCheck({ chainId: 1, to: null }, { fetch: m.fetch, mode: "warn" })).toMatchObject({ allow: true, checked: false });
     expect(m.calls).toHaveLength(0);
   });
 

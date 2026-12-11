@@ -78,7 +78,13 @@ export function decide(result: CheckResult, mode: GuardMode, blockOn: Verdict[] 
 export async function preSendCheck(target: PreSendTarget, opts: GuardOptions = {}): Promise<GuardDecision> {
   const mode: GuardMode = opts.mode ?? "warn";
   if (mode === "off") return { allow: true, mode, checked: false, reason: "SafeToCall guard off; not checked." };
-  if (!target.to) return { allow: true, mode, checked: false, reason: "No destination address; not checked." };
+  // 0.2.1: block mode never lets an unchecked send through (fail closed), same rule as the Python packages.
+  if (!target.to) {
+    const reason = "No destination address found; not checked.";
+    return mode === "block"
+      ? { allow: false, mode, checked: false, reason: `${reason} Blocked (fail closed).` }
+      : { allow: true, mode, checked: false, reason };
+  }
   const { mode: _m, blockOn, checkFn, ...checkOpts } = opts;
   const result = await (checkFn ?? check)(target.chainId, target.to, checkOpts);
   return decide(result, mode, blockOn);

@@ -249,7 +249,14 @@ def _pre(config: GuardConfig, tool_name: str, args: Any) -> tuple[Decision | Non
         return Decision(allow=True, message=None), None
     target = config.target(tool_name, args)
     if target is None:
-        return Decision(allow=True, message=None), None
+        # 0.2.1: a guarded tool whose arguments carry no recognised address was let through silently (fail open
+        # even in block + fail_closed). Now it is never silent: block mode + fail_closed stops it; otherwise the
+        # tool runs with a note saying it was NOT checked. Pass ``extract=`` for custom argument names.
+        text = (f"SafeToCall guard: no contract address found in the arguments of {tool_name}; not checked. "
+                "Pass extract= to GuardConfig/middleware for custom argument names.")
+        if config.mode == "block" and config.fail_closed:
+            return Decision(False, f"{text} {tool_name} was not run (guard mode block).", None, None), None
+        return Decision(True, text, None, None), None
     chain_id = target.chain_id or config.default_chain_id
     if chain_id is None:
         text = f"SafeToCall guard: chain of {target.address} unknown; not checked."

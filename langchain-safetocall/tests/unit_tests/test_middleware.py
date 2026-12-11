@@ -141,8 +141,18 @@ def test_off_mode_and_other_tools_skip_the_check() -> None:
     h = Handler()
     mw(rec, mode="off").wrap_tool_call(request(), h)
     mw(rec, mode="block").wrap_tool_call(request(name="get_balance"), h)
-    mw(rec, mode="block").wrap_tool_call(request(args={"amount": "1"}), h)  # no address
-    assert h.calls == 3 and rec.requests == []
+    assert h.calls == 2 and rec.requests == []
+
+
+def test_guarded_tool_without_address_is_never_silent() -> None:
+    """0.2.1: an unrecognised address argument used to pass silently, even in block + fail_closed."""
+    rec, h = Recorder(body=answer("stop")), Handler()
+    out = mw(rec, mode="block").wrap_tool_call(request(args={"amount": "1", "token_out": ADDR}), h)
+    assert h.calls == 0 and rec.requests == [] and "not checked" in out.content and "was not run" in out.content
+    out = mw(rec, mode="block", fail_closed=False).wrap_tool_call(request(args={"amount": "1"}), h)
+    assert h.calls == 1 and "not checked" in out.content
+    out = mw(rec, mode="warn").wrap_tool_call(request(args={"amount": "1"}), h)
+    assert h.calls == 2 and "not checked" in out.content and rec.requests == []
 
 
 def test_custom_extractor_and_chain_names() -> None:

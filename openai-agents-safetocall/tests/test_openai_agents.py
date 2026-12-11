@@ -100,7 +100,10 @@ async def test_guardrail_warn_and_scoping():
     only = safetocall_guardrail(client=srv.client(), tool_names=["other"])
     res = await run_guard(only, "send_tx", {"to": ADDR, "chain_id": 8453})
     assert res.behavior["type"] == "allow" and res.output_info == {"checked": False}
+    # 0.1.1: a guarded tool with no recognised address is never let through silently (block mode fails closed)
     no_addr = await run_guard(safetocall_guardrail(client=srv.client()), "send_tx", {"amount": 3})
+    assert no_addr.behavior["type"] == "reject_content"
+    no_addr = await run_guard(safetocall_guardrail(client=srv.client(), mode="warn"), "send_tx", {"amount": 3})
     assert no_addr.behavior["type"] == "allow"
 
 
